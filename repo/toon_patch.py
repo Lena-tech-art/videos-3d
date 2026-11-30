@@ -20,4 +20,21 @@ new=('    } else if (prop === "dropper") {\n'
 '      p.dot(hx, hy, 5.5 * u);\n'
 '    } else if (Array.isArray(prop)) {\n      const ang')
 assert old in s; s=s.replace(old,new)
+anchor='  } else if (o.hat === "tophat") {'
+assert anchor in s
+bic='''  } else if (o.hat === "bicorne") {
+    const yb = crown + 0.26 * HH, wb = 0.66 * W, pk = 0.6 * HH, col = "#1d1b2a";
+    const top: P2[] = [], bot: P2[] = [];
+    for (let i = 0; i <= 24; i++) { const th = (i / 24) * Math.PI, c = Math.cos(th); top.push([cx + wb * Math.sign(c) * Math.abs(c) ** 0.75, yb - pk * Math.sin(th) ** 1.15]); }
+    for (let i = 0; i <= 12; i++) { const t = i / 12; bot.push([cx - wb + 2 * wb * t, yb - 0.1 * HH * (1 - (2 * t - 1) ** 2)]); }
+    const body = R([...top, ...bot]);
+    p.shadedFill(body, col, mul(col, SH_FELT), light, wb, 0.4);
+    const lace: P2[] = top.map(([x, y]) => [cx + (x - cx) * 0.93, yb + (y - yb) * 0.9 - 0.02 * HH]);
+    p.stroke(R(lace.slice(2, 23)), 3.2 * u, "#e8c45a");
+    p.poly(body, null, ow);
+    const [kx, ky] = R([[cx + 0.12 * W, yb - 0.3 * HH]])[0];
+    p.ell(kx, ky, 0.09 * W, 0.11 * HH, "#e8c45a", ow * 0.7);
+    p.ell(kx, ky, 0.04 * W, 0.05 * HH, "#1d1b2a", 0);
+'''
+s=s.replace(anchor,bic+anchor,1)
 open(p,'w').write(s)

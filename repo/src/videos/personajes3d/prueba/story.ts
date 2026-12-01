@@ -36,7 +36,7 @@ export const byronAt = (f: number) => {
   const z = Z0 + dist(f), walk = walkK(f);
   const cara: Cara3D = f < 172 ? "sly" : "grin";
   return { pos: [-0.5, 0, z] as V3, yaw: 0.04 * Math.sin(f / 37), look: f >= CUT && f < 250 ? 0.12 * ss(160, 175, f) : 0, swing: 0, walk, cara, blink: BLINKS([52, 118, 196, 258], f), t: f / FPS,
-    mano: (f < CUT ? 1 : 0) as 0 | 1 };
+    mano: 1 as 0 | 1 };
 };
 export const osoAt = (f: number) => {
   const z = Z0 + 0.25 + dist(f), walk = walkK(f);

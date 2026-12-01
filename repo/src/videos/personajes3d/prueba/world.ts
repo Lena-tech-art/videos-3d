@@ -1,5 +1,7 @@
 // Mundo de "Lord Byron y su oso". Basado en epoca/world.ts.
 import * as THREE from "three";
+import { getInputProps } from "remotion";
+import { fondoSur, Fondo } from "./fondo";
 import { V, lam } from "../../bridge/build";
 import { cloudHD, ctex } from "../../bridge/paint";
 import { Pen, bodyFront, fxContact, Outfit, Expr, Prop, EPOCA, SKINS } from "../../bridge/toon";
@@ -87,6 +89,7 @@ export class World {
       if (!KEEP_TOON && (mt as unknown as { isMeshToonMaterial?: boolean }).isMeshToonMaterial) { const hex = "#" + mt.color.getHexString(); m.material = lam("m3d" + hex, () => ({ color: hex })); } });
     hull.forEach((h) => h.parent!.remove(h));
     ESCENAS.forEach((make, i) => { const g = new THREE.Group(); g.visible = false; make(g); this.scenes[i] = g; R.add(g); });
+    { const fs = new THREE.Group(); fondoSur(fs, (getInputProps() as { fondo?: Fondo }).fondo ?? "muro"); this.scenes[0].add(fs); }
     R.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.layers.isEnabled(NOINK)) { o.castShadow = true; o.receiveShadow = true; } });
     for (const mdl of models) mdl.traverse((o) => { o.receiveShadow = false; });
     this.cadena.traverse((o) => { o.receiveShadow = false; });

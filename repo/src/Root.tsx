@@ -6,6 +6,7 @@ import { CerdoShort, CERDO_FRAMES } from "./videos/cerdo/Cerdo";
 import { CerdoTexto } from "./videos/cerdo/Overlay";
 import { Vestuario } from "./videos/pruebas/Vestuario";
 import { VolumenPlano, Volumen3D } from "./videos/pruebas/Volumen";
+import { Fotos3D } from "./videos/personajes3d/Fotos3D";
 import { Personajes } from "./videos/byron/Personajes";
 import { ByronShort, BYRON_FRAMES } from "./videos/byron/Byron";
 import { ByronTexto } from "./videos/byron/Overlay";
@@ -22,6 +23,7 @@ export const Root: React.FC = () => (
     <Composition id="MuestraShort" component={MuestraShort} durationInFrames={MUESTRA_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="Personajes" component={Personajes} durationInFrames={1} fps={30} width={1080} height={1920} />
     <Composition id="VolumenPlano" component={VolumenPlano} durationInFrames={1} fps={30} width={1200} height={1000} />
+    <Composition id="Fotos3D" component={Fotos3D} durationInFrames={16} fps={30} width={600} height={1000} />
     <Composition id="Volumen3D" component={Volumen3D} durationInFrames={1} fps={30} width={600} height={1000} />
     <Composition id="Vestuario" component={Vestuario} durationInFrames={2} fps={30} width={1080} height={1920} />
     <Composition id="EpocaShort" component={EpocaShort} durationInFrames={EPOCA_FRAMES} fps={30} width={1080} height={1920} />

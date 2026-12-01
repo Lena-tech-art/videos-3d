@@ -201,3 +201,14 @@ export const poseByron3D = (g: THREE.Group, t: number, walk = 0, look = 0, swing
     u.tails[i].rotation.z = side * 0.04 + w * 0.07 * Math.sin(ph - 1.0) + THREE.MathUtils.clamp(-swing * 2.2, -0.35, 0.35);
   }
 };
+
+/** Giros de Byron (valor de 0 a 1 entre los fotogramas a y b; multiplicar por cuánto gira).
+ *  "normal": tranquilo, arranca y frena suave (usar ~26-32 fotogramas).
+ *  "sorpresa": brusco, como cuando lo llaman o lo asustan por detrás: toma impulso hacia atrás y se pasa un poquito al final (usar ~14-18 fotogramas). */
+export type Giro = "normal" | "sorpresa";
+export const giro = (a: number, b: number, f: number, tipo: Giro = "normal") => {
+  const k = Math.min(1, Math.max(0, (f - a) / (b - a)));
+  if (tipo === "normal") return k * k * k * (k * (6 * k - 15) + 10);
+  const c2 = 1.25 * 1.525;
+  return k < 0.5 ? ((2 * k) ** 2 * ((c2 + 1) * 2 * k - c2)) / 2 : ((2 * k - 2) ** 2 * ((c2 + 1) * (k * 2 - 2) + c2) + 2) / 2;
+};

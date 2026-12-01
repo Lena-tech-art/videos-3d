@@ -4,9 +4,10 @@ import * as THREE from "three";
 export type Piernas = "fina" | "gruesa";
 export type Cara3D = "sly" | "neutral" | "grin" | "shock" | "angry" | "scared";
 export type Byron3DOpts = { piernas?: Piernas; cara?: Cara3D };
+export type Objeto3D = null | "pergamino" | "cadena";
 
 const INK = "#241726";
-const toonGrad = (() => { const d = new Uint8Array([90, 170, 255]); const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const toonGrad = (() => { const d = new Uint8Array([150, 205, 255]); const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const M = (c: string) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonGrad });
 const INKM = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 const S = new THREE.SphereGeometry(1, 64, 44), Cy = new THREE.CylinderGeometry(1, 1, 1, 28), Cap = new THREE.CapsuleGeometry(1, 1, 8, 20), Bx = new THREE.BoxGeometry(1, 1, 1);
@@ -20,7 +21,7 @@ const part = (g: THREE.Object3D, geo: THREE.BufferGeometry, col: string, p: V, s
 
 // ---------- cara dibujada (textura equirrectangular: el centro de la cara queda en x = 1/4, y = 1/2) ----------
 const faceCache = new Map<string, THREE.CanvasTexture>();
-export const drawFace3D = (g: CanvasRenderingContext2D, cara: Cara3D) => {
+export const drawFace3D = (g: CanvasRenderingContext2D, cara: Cara3D, blink = false) => {
   const cx = 256, ey = 238, dx = 50;
   g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = INK; g.fillStyle = INK;
   const line = (pts: number[][], w = 6) => { g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
@@ -30,11 +31,12 @@ export const drawFace3D = (g: CanvasRenderingContext2D, cara: Cara3D) => {
   for (const s of [-1, 1]) ell(cx + s * 92, ey + 50, 22, 11, "rgba(230,120,110,0.28)");
   // nariz
   quad([cx - 6, ey + 40], [cx + 4, ey + 50], [cx + 9, ey + 36], 4.5);
-  const dot = (x: number, y: number, rx = 9.5, ry = 13) => { ell(x, y, rx, ry, INK); ell(x - 3, y - 4, 2.6, 3.2, "#ffffff"); };
-  const roundEye = (x: number, y: number, r: number, pupil: number) => { ell(x, y, r, r * 1.12, "#ffffff", 5); ell(x, y + 1, pupil, pupil * 1.1, INK); ell(x - 2, y - 3, 2.4, 2.8, "#ffffff"); };
+  const shut = (x: number, y: number, w = 14) => quad([x - w, y], [x, y + 9], [x + w, y], 6);
+  const dot = (x: number, y: number, rx = 9.5, ry = 13) => { if (blink) return shut(x, y + 2); ell(x, y, rx, ry, INK); ell(x - 3, y - 4, 2.6, 3.2, "#ffffff"); };
+  const roundEye = (x: number, y: number, r: number, pupil: number) => { if (blink) return shut(x, y, r); ell(x, y, r, r * 1.12, "#ffffff", 5); ell(x, y + 1, pupil, pupil * 1.1, INK); ell(x - 2, y - 3, 2.4, 2.8, "#ffffff"); };
   const brow = (s: number, inner: number, outer: number, w = 11) => line([[cx + s * (dx - 20), ey - inner], [cx + s * (dx + 20), ey - outer]], w);
   if (cara === "sly") {
-    for (const s of [-1, 1]) { g.save(); g.beginPath(); g.rect(cx + s * dx - 20, ey - 3, 40, 40); g.clip(); dot(cx + s * dx, ey + 2, 11, 13); g.restore(); line([[cx + s * dx - 14, ey - 3], [cx + s * dx + 14, ey - 3]], 5.5); }
+    for (const s of [-1, 1]) { if (blink) { shut(cx + s * dx, ey + 4); continue; } g.save(); g.beginPath(); g.rect(cx + s * dx - 20, ey - 3, 40, 40); g.clip(); dot(cx + s * dx, ey + 2, 11, 13); g.restore(); line([[cx + s * dx - 14, ey - 3], [cx + s * dx + 14, ey - 3]], 5.5); }
     brow(-1, 22, 24); line([[cx + dx - 20, ey - 26], [cx + dx + 2, ey - 34], [cx + dx + 20, ey - 30]], 11);
     quad([cx - 22, ey + 74], [cx + 8, ey + 84], [cx + 30, ey + 64], 6);
   } else if (cara === "neutral") {
@@ -58,12 +60,13 @@ export const drawFace3D = (g: CanvasRenderingContext2D, cara: Cara3D) => {
     g.beginPath(); g.moveTo(cx + 96, ey - 34); g.quadraticCurveTo(cx + 84, ey - 8, cx + 96, ey - 2); g.quadraticCurveTo(cx + 108, ey - 8, cx + 96, ey - 34); g.fillStyle = "#9fd4ef"; g.fill(); g.lineWidth = 4; g.stroke(); g.fillStyle = INK;
   }
 };
-const faceTex = (cara: Cara3D) => {
-  let t = faceCache.get(cara);
+const faceTex = (cara: Cara3D, blink = false) => {
+  const key = cara + (blink ? "|b" : "");
+  let t = faceCache.get(key);
   if (!t) {
     const c = document.createElement("canvas"); c.width = 2048; c.height = 1024;
-    const g = c.getContext("2d")!; g.scale(2, 2); drawFace3D(g, cara);
-    t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; faceCache.set(cara, t);
+    const g = c.getContext("2d")!; g.scale(2, 2); drawFace3D(g, cara, blink);
+    t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; faceCache.set(key, t);
   }
   return t;
 };
@@ -74,36 +77,48 @@ export const byron3DFull = (o: Byron3DOpts = {}) => {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const skin = "#f5c9a0", coat = "#232838", coatHi = "#2a3044", hair = "#2a1d18", pants = "#e6dcc4", boot = "#1d1b22", white = "#f1efe6";
   // piernas: cada una cuelga de la cadera para poder caminar
-  const legR = fina ? 0.028 : 0.078, hipY = 0.78, legs: THREE.Group[] = [];
+  const legR = fina ? 0.028 : 0.078, hipY = 0.78, legs: THREE.Group[] = [], knees: THREE.Group[] = [], ankles: THREE.Group[] = [];
   for (const s of [-1, 1]) {
     const L = new THREE.Group(); L.position.set(s * (fina ? 0.1 : 0.12), hipY, 0); body.add(L); legs.push(L);
-    part(L, Cy, pants, [0, -0.36, 0], [legR, 0.72, legR], [0, 0, 0], fina ? 0.025 : 0.035);
-    part(L, S, boot, [0, -0.73, 0.045], fina ? [0.065, 0.05, 0.12] : [0.095, 0.065, 0.15]);
+    part(L, Cy, pants, [0, -0.18, 0], [legR, 0.36, legR], [0, 0, 0], fina ? 0.025 : 0.035);
+    const K = new THREE.Group(); K.position.set(0, -0.36, 0); L.add(K); knees.push(K);
+    part(K, S, pants, [0, 0, 0], [legR, legR, legR], [0, 0, 0], 0);
+    part(K, Cy, pants, [0, -0.17, 0], [legR * 0.95, 0.34, legR * 0.95], [0, 0, 0], fina ? 0.025 : 0.035);
+    const F = new THREE.Group(); F.position.set(0, -0.36, 0); K.add(F); ankles.push(F);
+    part(F, S, boot, [0, -0.01, 0.045], fina ? [0.065, 0.05, 0.12] : [0.095, 0.065, 0.15]);
   }
+  // parte de arriba: gira e inclina desde la cadera
+  const torso = new THREE.Group(); torso.position.set(0, hipY, 0); body.add(torso);
+  const up = new THREE.Group(); up.position.set(0, -hipY, 0); torso.add(up);
   // chaqueta (torso torneado, más ancho abajo, aplanado de frente)
   const prof = [[0, 0.7], [0.2, 0.705], [0.255, 0.75], [0.27, 0.88], [0.265, 1.05], [0.245, 1.2], [0.2, 1.32], [0.12, 1.39], [0, 1.41]].map(([r, y]) => new THREE.Vector2(r, y));
-  part(body, new THREE.LatheGeometry(prof, 32), coat, [0, 0, 0], [1, 1, 0.78]);
+  part(up, new THREE.LatheGeometry(prof, 32), coat, [0, 0, 0], [1, 1, 0.78]);
   // chaleco blanco, botones dorados y solapas
-  part(body, S, white, [0, 1.04, 0.125], [0.13, 0.27, 0.095], [0, 0, 0], 0.02);
-  for (const y of [0.92, 1.02, 1.12]) part(body, S, "#e8c45a", [0, y, 0.218], [0.019, 0.019, 0.012], [0, 0, 0], 0);
-  for (const s of [-1, 1]) part(body, Bx, coatHi, [s * 0.14, 1.2, 0.178], [0.05, 0.24, 0.018], [-0.25, s * 0.35, s * 0.32], 0.02);
+  part(up, S, white, [0, 1.04, 0.125], [0.13, 0.27, 0.095], [0, 0, 0], 0.02);
+  for (const y of [0.92, 1.02, 1.12]) part(up, S, "#e8c45a", [0, y, 0.218], [0.019, 0.019, 0.012], [0, 0, 0], 0);
+  for (const s of [-1, 1]) part(up, Bx, coatHi, [s * 0.14, 1.2, 0.178], [0.05, 0.24, 0.018], [-0.25, s * 0.35, s * 0.32], 0.02);
   // cola de la chaqueta (dos faldones atrás hasta la rodilla)
-  for (const s of [-1, 1]) part(body, Bx, coat, [s * 0.1, 0.55, -0.15], [0.2, 0.46, 0.06], [0.07, s * 0.15, s * 0.04], 0.03);
+  for (const s of [-1, 1]) part(up, Bx, coat, [s * 0.1, 0.55, -0.15], [0.2, 0.46, 0.06], [0.07, s * 0.15, s * 0.04], 0.03);
   // cuello alto, puntas de la camisa y corbatín
-  part(body, new THREE.CylinderGeometry(0.15, 0.19, 0.13, 28, 1, true), coat, [0, 1.39, -0.01], [1, 1, 0.85], [0, 0, 0], 0);
-  for (const s of [-1, 1]) part(body, new THREE.ConeGeometry(1, 1, 12), "#ffffff", [s * 0.07, 1.42, 0.13], [0.04, 0.1, 0.02], [0.3, 0, s * 0.5], 0.015);
-  part(body, S, "#ffffff", [0, 1.35, 0.17], [0.035, 0.035, 0.03], [0, 0, 0], 0.015);
-  for (const s of [-1, 1]) part(body, S, "#ffffff", [s * 0.065, 1.35, 0.165], [0.06, 0.04, 0.03], [0, 0, s * 0.25], 0.015);
+  part(up, new THREE.CylinderGeometry(0.15, 0.19, 0.13, 28, 1, true), coat, [0, 1.39, -0.01], [1, 1, 0.85], [0, 0, 0], 0);
+  for (const s of [-1, 1]) part(up, new THREE.ConeGeometry(1, 1, 12), "#ffffff", [s * 0.07, 1.42, 0.13], [0.04, 0.1, 0.02], [0.3, 0, s * 0.5], 0.015);
+  part(up, S, "#ffffff", [0, 1.35, 0.17], [0.035, 0.035, 0.03], [0, 0, 0], 0.015);
+  for (const s of [-1, 1]) part(up, S, "#ffffff", [s * 0.065, 1.35, 0.165], [0.06, 0.04, 0.03], [0, 0, s * 0.25], 0.015);
   // brazos (cuelgan del hombro)
-  const arms: THREE.Group[] = [];
+  const arms: THREE.Group[] = [], elbows: THREE.Group[] = [], hands: THREE.Group[] = [];
   for (const s of [-1, 1]) {
-    const A = new THREE.Group(); A.position.set(s * 0.265, 1.26, 0); A.rotation.z = s * 0.1; body.add(A); arms.push(A);
-    part(A, Cap, coat, [0, -0.24, 0], [0.058, 0.3, 0.058]);
-    part(A, Cy, white, [0, -0.48, 0], [0.05, 0.04, 0.05], [0, 0, 0], 0.02);
-    part(A, S, skin, [0, -0.54, 0], [0.055, 0.06, 0.055]);
+    const A = new THREE.Group(); A.position.set(s * 0.265, 1.26, 0); A.rotation.z = s * 0.1; up.add(A); arms.push(A);
+    part(A, S, coat, [0, 0, 0], [0.062, 0.062, 0.062], [0, 0, 0], 0);
+    part(A, Cy, coat, [0, -0.135, 0], [0.06, 0.27, 0.06]);
+    const E = new THREE.Group(); E.position.set(0, -0.27, 0); A.add(E); elbows.push(E);
+    part(E, S, coat, [0, 0, 0], [0.058, 0.058, 0.058], [0, 0, 0], 0);
+    part(E, Cy, coat, [0, -0.12, 0], [0.054, 0.24, 0.054]);
+    part(E, Cy, white, [0, -0.245, 0], [0.05, 0.04, 0.05], [0, 0, 0], 0.02);
+    const H = new THREE.Group(); H.position.set(0, -0.3, 0); E.add(H); hands.push(H);
+    part(H, S, skin, [0, 0, 0], [0.055, 0.06, 0.055]);
   }
   // cabeza grande con orejas
-  const head = new THREE.Group(); head.position.set(0, 1.78, 0); body.add(head);
+  const head = new THREE.Group(); head.position.set(0, 1.78, 0); up.add(head);
   const HS: V = [0.44, 0.42, 0.4];
   part(head, S, skin, [0, 0, 0], HS);
   for (const s of [-1, 1]) part(head, S, skin, [s * 0.425, -0.02, 0.02], [0.05, 0.085, 0.055], [0, 0, 0], 0.025);
@@ -116,16 +131,63 @@ export const byron3DFull = (o: Byron3DOpts = {}) => {
   for (const [x, y, z, rz] of [[-0.2, 0.27, 0.25, 0.5], [-0.05, 0.31, 0.26, 0.25], [0.11, 0.3, 0.255, -0.1], [0.25, 0.25, 0.23, -0.45]])
     part(head, S, hair, [x, y, z], [0.12, 0.065, 0.075], [0.4, 0, rz], 0.025);
   for (const s of [-1, 1]) part(head, S, hair, [s * 0.4, 0.06, 0.1], [0.05, 0.13, 0.07], [0, 0, 0], 0.02);
-  g.userData = { legs, arms, body, head, setCara: (c: Cara3D) => { (face.material as THREE.MeshBasicMaterial).map = faceTex(c); (face.material as THREE.MeshBasicMaterial).needsUpdate = true; } };
+  // objetos en la mano: pergamino (enrollado, con cinta roja) y cadena (eslabones que cuelgan)
+  const pergamino = new THREE.Group();
+  part(pergamino, Cy, "#efe0b8", [0, 0, 0], [0.042, 0.34, 0.042], [0, 0, Math.PI / 2], 0.02);
+  for (const s of [-1, 1]) part(pergamino, S, "#8a5a3a", [s * 0.18, 0, 0], [0.03, 0.05, 0.05], [0, 0, 0], 0.015);
+  part(pergamino, Cy, "#c0392b", [0, 0, 0], [0.047, 0.04, 0.047], [0, 0, Math.PI / 2], 0);
+  pergamino.position.set(0, -0.01, 0.04); pergamino.rotation.y = 0.5;
+  const cadena = new THREE.Group(), link = new THREE.TorusGeometry(0.032, 0.009, 6, 14);
+  for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(link, M("#7a7a86")); m.position.set(0, -0.03 - i * 0.05, 0); m.scale.set(1, 1.35, 1); m.rotation.y = i % 2 ? Math.PI / 2 : 0; cadena.add(m); }
+  const objs = { pergamino, cadena }, held: (Objeto3D)[] = [null, null];
+  const setObjeto = (mano: 0 | 1, o: Objeto3D) => {
+    held[mano] = o; const H = hands[mano];
+    for (const k of ["pergamino", "cadena"] as const) if (objs[k].parent === H && o !== k) H.remove(objs[k]);
+    if (o) H.add(objs[o]);
+  };
+  const faceMat = face.material as THREE.MeshBasicMaterial;
+  g.userData = { legs, knees, ankles, torso, elbows, arms, hands, body, head, held, objs, setObjeto,
+    setCara: (c: Cara3D, blink = false) => { const t = faceTex(c, blink); if (faceMat.map !== t) { faceMat.map = t; faceMat.needsUpdate = true; } } };
   return g;
 };
 
-/** pose: t en segundos; walk 0 = parado, 1 = caminando */
-export const poseByron3D = (g: THREE.Group, t: number, walk = 0) => {
-  const { legs, arms, body, head } = g.userData as { legs: THREE.Group[]; arms: THREE.Group[]; body: THREE.Group; head: THREE.Group };
-  const ph = t * Math.PI * 2 * 1.6, sw = Math.sin(ph);
-  legs[0].rotation.x = 0.42 * sw * walk; legs[1].rotation.x = -0.42 * sw * walk;
-  arms[0].rotation.x = -0.35 * sw * walk; arms[1].rotation.x = 0.35 * sw * walk;
-  body.position.y = walk * 0.03 * Math.abs(Math.cos(ph));
-  head.rotation.z = walk * 0.04 * sw + (1 - walk) * 0.02 * Math.sin(t * 2);
+const TH = 0.36, SH = 0.36; // muslo y canilla
+/** pose: t en segundos; walk 0 = parado, 1 = caminando (0.3-0.5 sirve para pasitos al girar); look = giro de la cabeza (+ hacia su izquierda) */
+export const poseByron3D = (g: THREE.Group, t: number, walk = 0, look = 0) => {
+  const u = g.userData as { legs: THREE.Group[]; knees: THREE.Group[]; ankles: THREE.Group[]; torso: THREE.Group; elbows: THREE.Group[]; arms: THREE.Group[]; body: THREE.Group; head: THREE.Group; held: Objeto3D[]; objs: Record<"pergamino" | "cadena", THREE.Group> };
+  const w = walk, ph = t * Math.PI * 2 * 1.1;
+  // piernas: el muslo va y viene; la rodilla se dobla cuando la pierna pasa adelante y un poquito al apoyar
+  let reach = 0;
+  for (let i = 0; i < 2; i++) {
+    const p = ph + (i ? Math.PI : 0);
+    const th = (0.45 * Math.sin(p) + 0.05) * w;                       // + = adelante
+    const kn = w * (0.08 + 0.85 * Math.max(0, Math.cos(p - 0.35)) ** 2 + 0.12 * Math.max(0, Math.sin(p + 0.3)));
+    u.legs[i].rotation.x = -th; u.knees[i].rotation.x = kn;
+    u.ankles[i].rotation.x = (th - kn) * 0.75 - w * 0.12 * Math.max(0, -Math.sin(p)); // pie casi plano, empuja con la punta atrás
+    reach = Math.max(reach, TH * Math.cos(th) + SH * Math.cos(th - kn));
+  }
+  // el cuerpo baja lo justo para que el pie de apoyo toque el piso (así rebota solo, sin flotar)
+  const breathe = (1 - w) * 0.006 * Math.sin(t * 2.4);
+  u.body.position.y = reach - (TH + SH) + breathe;
+  u.body.position.x = w * 0.022 * Math.sin(ph);
+  // torso: se inclina un poco adelante, se balancea hacia la pierna de apoyo y gira contra las caderas
+  u.torso.rotation.x = w * 0.07 + (1 - w) * 0.012 * Math.sin(t * 2.4);
+  u.torso.rotation.z = -w * 0.035 * Math.sin(ph);
+  u.torso.rotation.y = -w * 0.1 * Math.sin(ph);
+  // brazos: contrarios a las piernas, con un poquito de retraso, codo suelto que se dobla más al ir adelante
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1, p = ph + (i ? 0 : Math.PI) - 0.25, hold = u.held[i];
+    const k = hold ? 0.4 : 1, sw = Math.sin(p) * w * k;
+    const base = hold === "pergamino" ? -0.25 : hold === "cadena" ? -0.12 : 0;
+    u.arms[i].rotation.x = -0.42 * sw + base + (1 - w) * 0.02 * Math.sin(t * 2.4 + i);
+    u.arms[i].rotation.z = side * (0.1 + 0.04 * w);
+    const elb = hold === "pergamino" ? 0.95 : hold === "cadena" ? 0.35 : 0.22 + 0.4 * Math.max(0, sw);
+    u.elbows[i].rotation.x = -(elb + (hold ? 0.12 * sw : 0));
+    if (hold === "cadena") u.objs.cadena.rotation.x = -(u.arms[i].rotation.x + u.elbows[i].rotation.x) + 0.15 * Math.cos(ph) * w;
+    if (hold === "pergamino") u.objs.pergamino.rotation.x = -(u.arms[i].rotation.x + u.elbows[i].rotation.x) * 0.6;
+  }
+  // cabeza: se queda más quieta que el cuerpo (compensa el giro del torso) y mira hacia donde va a girar
+  u.head.rotation.y = look + w * 0.07 * Math.sin(ph);
+  u.head.rotation.z = w * 0.025 * Math.sin(ph) + (1 - w) * 0.02 * Math.sin(t * 1.3);
+  u.head.rotation.x = -w * 0.04 + w * 0.02 * Math.cos(ph * 2);
 };

@@ -16,6 +16,11 @@ export type Cam = { pos: V3; look: V3; fov: number; roll: number };
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const ss = (a: number, b: number, f: number) => { const k = clamp01((f - a) / (b - a)); return k * k * (3 - 2 * k); };
+/** giro con impulso: se echa un poquito para atrás antes, y se pasa un poquito al final antes de quedar quieto */
+const turn = (a: number, b: number, f: number) => {
+  const k = clamp01((f - a) / (b - a)), c = 1.25, c2 = c * 1.525;
+  return k < 0.5 ? ((2 * k) ** 2 * ((c2 + 1) * 2 * k - c2)) / 2 : ((2 * k - 2) ** 2 * ((c2 + 1) * (k * 2 - 2) + c2) + 2) / 2;
+};
 const A: V3 = [1.2, 0, -6.2], B: V3 = [0.1, 0, -3.6];
 const WALK_END = 84;
 const HEAD: number = Math.atan2(B[0] - A[0], B[2] - A[2]); // hacia dónde camina
@@ -29,14 +34,15 @@ export const byronAt = (f: number) => {
   const walk = f < WALK_END - 12 ? 1 : f < WALK_END ? (WALK_END - f) / 12 : 0;
   // giros: primero la cabeza, luego el cuerpo
   const front = 0.22;
-  const yawT = (g: number) => HEAD + (front - HEAD) * ss(84, 94, g) + (1.25 - front) * ss(98, 112, g) + (-1.25 - 1.25) * ss(126, 144, g) + (front + 1.25) * ss(156, 172, g);
+  const yawT = (g: number) => HEAD + (front - HEAD) * ss(84, 94, g) + (1.25 - front) * turn(96, 114, g) + (-1.25 - 1.25) * turn(124, 146, g) + (front + 1.25) * turn(154, 174, g);
   const yaw = yawT(f), look = Math.max(-0.5, Math.min(0.5, (yawT(f + 5) - yaw) * 1.6));
+  const swing = (yawT(f - 2) - yawT(f - 6)) / 4;
   const turnSteps = Math.min(0.4, Math.abs(yawT(f + 1) - yaw) * 3.2);
   const walkAll = Math.max(walk, turnSteps);
   let cara: Cara3D = "sly";
   if (f >= 100 && f < 128) cara = "shock"; else if (f >= 128 && f < 158) cara = "grin";
   const blink = [40, 41, 42, 118, 119, 120, 150, 151, 152, 174, 175, 176].includes(f);
-  return { pos, yaw, look, walk: walkAll, cara, blink, t: f / FPS };
+  return { pos, yaw, look, swing, walk: walkAll, cara, blink, t: f / FPS };
 };
 
 export const camAt = (_id: number, f: number): Cam => {

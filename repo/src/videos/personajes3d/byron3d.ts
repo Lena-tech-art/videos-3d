@@ -98,7 +98,9 @@ export const byron3DFull = (o: Byron3DOpts = {}) => {
   for (const y of [0.92, 1.02, 1.12]) part(up, S, "#e8c45a", [0, y, 0.218], [0.019, 0.019, 0.012], [0, 0, 0], 0);
   for (const s of [-1, 1]) part(up, Bx, coatHi, [s * 0.14, 1.2, 0.178], [0.05, 0.24, 0.018], [-0.25, s * 0.35, s * 0.32], 0.02);
   // cola de la chaqueta (dos faldones atrás hasta la rodilla)
-  for (const s of [-1, 1]) part(up, Bx, coat, [s * 0.1, 0.55, -0.15], [0.2, 0.46, 0.06], [0.07, s * 0.15, s * 0.04], 0.03);
+  const tails: THREE.Group[] = [];
+  for (const s of [-1, 1]) { const T = new THREE.Group(); T.position.set(s * 0.1, 0.78, -0.15); T.rotation.set(0.07, s * 0.15, s * 0.04); up.add(T); tails.push(T);
+    part(T, Bx, coat, [0, -0.23, 0], [0.2, 0.46, 0.06], [0, 0, 0], 0.03); }
   // cuello alto, puntas de la camisa y corbatín
   part(up, new THREE.CylinderGeometry(0.15, 0.19, 0.13, 28, 1, true), coat, [0, 1.39, -0.01], [1, 1, 0.85], [0, 0, 0], 0);
   for (const s of [-1, 1]) part(up, new THREE.ConeGeometry(1, 1, 12), "#ffffff", [s * 0.07, 1.42, 0.13], [0.04, 0.1, 0.02], [0.3, 0, s * 0.5], 0.015);
@@ -146,21 +148,23 @@ export const byron3DFull = (o: Byron3DOpts = {}) => {
     if (o) H.add(objs[o]);
   };
   const faceMat = face.material as THREE.MeshBasicMaterial;
-  g.userData = { legs, knees, ankles, torso, elbows, arms, hands, body, head, held, objs, setObjeto,
+  g.userData = { tails, legs, knees, ankles, torso, elbows, arms, hands, body, head, held, objs, setObjeto,
     setCara: (c: Cara3D, blink = false) => { const t = faceTex(c, blink); if (faceMat.map !== t) { faceMat.map = t; faceMat.needsUpdate = true; } } };
   return g;
 };
 
 const TH = 0.36, SH = 0.36; // muslo y canilla
 /** pose: t en segundos; walk 0 = parado, 1 = caminando (0.3-0.5 sirve para pasitos al girar); look = giro de la cabeza (+ hacia su izquierda) */
-export const poseByron3D = (g: THREE.Group, t: number, walk = 0, look = 0) => {
-  const u = g.userData as { legs: THREE.Group[]; knees: THREE.Group[]; ankles: THREE.Group[]; torso: THREE.Group; elbows: THREE.Group[]; arms: THREE.Group[]; body: THREE.Group; head: THREE.Group; held: Objeto3D[]; objs: Record<"pergamino" | "cadena", THREE.Group> };
-  const w = walk, ph = t * Math.PI * 2 * 1.1;
+export const poseByron3D = (g: THREE.Group, t: number, walk = 0, look = 0, swing = 0) => {
+  const u = g.userData as { tails: THREE.Group[]; legs: THREE.Group[]; knees: THREE.Group[]; ankles: THREE.Group[]; torso: THREE.Group; elbows: THREE.Group[]; arms: THREE.Group[]; body: THREE.Group; head: THREE.Group; held: Objeto3D[]; objs: Record<"pergamino" | "cadena", THREE.Group> };
+  // swing = qué tan rápido gira el cuerpo (radianes por fotograma, con retraso): mueve las colas, la cadena y la inclinación
+  // pasos un poco distintos entre sí: la velocidad y el largo cambian suavemente
+  const w = walk, ph = t * Math.PI * 2 * 1.1 + 0.35 * Math.sin(t * 1.3), amp = 1 + 0.12 * Math.sin(t * 0.83 + 1) + 0.06 * Math.sin(t * 2.1);
   // piernas: el muslo va y viene; la rodilla se dobla cuando la pierna pasa adelante y un poquito al apoyar
   let reach = 0;
   for (let i = 0; i < 2; i++) {
     const p = ph + (i ? Math.PI : 0);
-    const th = (0.45 * Math.sin(p) + 0.05) * w;                       // + = adelante
+    const th = (0.45 * amp * Math.sin(p) + 0.05) * w;                       // + = adelante
     const kn = w * (0.08 + 0.85 * Math.max(0, Math.cos(p - 0.35)) ** 2 + 0.12 * Math.max(0, Math.sin(p + 0.3)));
     u.legs[i].rotation.x = -th; u.knees[i].rotation.x = kn;
     u.ankles[i].rotation.x = (th - kn) * 0.75 - w * 0.12 * Math.max(0, -Math.sin(p)); // pie casi plano, empuja con la punta atrás
@@ -172,22 +176,28 @@ export const poseByron3D = (g: THREE.Group, t: number, walk = 0, look = 0) => {
   u.body.position.x = w * 0.022 * Math.sin(ph);
   // torso: se inclina un poco adelante, se balancea hacia la pierna de apoyo y gira contra las caderas
   u.torso.rotation.x = w * 0.07 + (1 - w) * 0.012 * Math.sin(t * 2.4);
-  u.torso.rotation.z = -w * 0.035 * Math.sin(ph);
+  u.torso.rotation.z = -w * 0.035 * Math.sin(ph) + THREE.MathUtils.clamp(swing * 0.6, -0.08, 0.08);
   u.torso.rotation.y = -w * 0.1 * Math.sin(ph);
   // brazos: contrarios a las piernas, con un poquito de retraso, codo suelto que se dobla más al ir adelante
   for (let i = 0; i < 2; i++) {
     const side = i ? 1 : -1, p = ph + (i ? 0 : Math.PI) - 0.25, hold = u.held[i];
-    const k = hold ? 0.4 : 1, sw = Math.sin(p) * w * k;
+    const k = hold ? 0.4 : 1, sw = Math.sin(p) * w * k * amp;
     const base = hold === "pergamino" ? -0.25 : hold === "cadena" ? -0.12 : 0;
     u.arms[i].rotation.x = -0.42 * sw + base + (1 - w) * 0.02 * Math.sin(t * 2.4 + i);
     u.arms[i].rotation.z = side * (0.1 + 0.04 * w);
     const elb = hold === "pergamino" ? 0.95 : hold === "cadena" ? 0.35 : 0.22 + 0.4 * Math.max(0, sw);
     u.elbows[i].rotation.x = -(elb + (hold ? 0.12 * sw : 0));
-    if (hold === "cadena") u.objs.cadena.rotation.x = -(u.arms[i].rotation.x + u.elbows[i].rotation.x) + 0.15 * Math.cos(ph) * w;
+    if (hold === "cadena") { u.objs.cadena.rotation.x = -(u.arms[i].rotation.x + u.elbows[i].rotation.x) + 0.28 * Math.sin(ph - 0.9) * w; u.objs.cadena.rotation.z = THREE.MathUtils.clamp(-swing * 3.2, -0.6, 0.6) + 0.08 * Math.sin(ph * 2 - 1.4) * w; }
     if (hold === "pergamino") u.objs.pergamino.rotation.x = -(u.arms[i].rotation.x + u.elbows[i].rotation.x) * 0.6;
   }
   // cabeza: se queda más quieta que el cuerpo (compensa el giro del torso) y mira hacia donde va a girar
   u.head.rotation.y = look + w * 0.07 * Math.sin(ph);
   u.head.rotation.z = w * 0.025 * Math.sin(ph) + (1 - w) * 0.02 * Math.sin(t * 1.3);
-  u.head.rotation.x = -w * 0.04 + w * 0.02 * Math.cos(ph * 2);
+  u.head.rotation.x = -w * 0.04 - w * 0.035 * Math.cos(ph * 2 - 0.6); // cabecea un poquito cada vez que apoya un pie
+  // colas de la chaqueta: rebotan con retraso al caminar y se abren hacia afuera al girar
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    u.tails[i].rotation.x = 0.07 + w * (0.1 + 0.08 * Math.sin(ph * 2 - 1.3)) + Math.min(0.35, Math.abs(swing) * 1.8);
+    u.tails[i].rotation.z = side * 0.04 + w * 0.07 * Math.sin(ph - 1.0) + THREE.MathUtils.clamp(-swing * 2.2, -0.35, 0.35);
+  }
 };

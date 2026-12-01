@@ -123,7 +123,7 @@ export class World {
     this.model.visible = true; void BYRON; void lidAt;
     const st = byronAt(f);
     this.model.position.set(...st.pos); this.model.rotation.y = st.yaw;
-    poseByron3D(this.model, st.t, st.walk, st.look);
+    poseByron3D(this.model, st.t, st.walk, st.look, st.swing);
     (this.model.userData.setCara as (c: Cara3D, b: boolean) => void)(st.cara, st.blink);
     blobs.push(st.pos);
     return { places, blobs };

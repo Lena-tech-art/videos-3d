@@ -15,6 +15,8 @@ import { Personajes } from "./videos/byron/Personajes";
 import { ByronShort, BYRON_FRAMES } from "./videos/byron/Byron";
 import { ByronTexto } from "./videos/byron/Overlay";
 import { MuestraShort, MUESTRA_FRAMES } from "./videos/muestra/Muestra";
+import { TurcoShort, TURCO_FRAMES } from "./videos/turco/Turco";
+import { TurcoTexto } from "./videos/turco/Overlay";
 import { EpocaShort, EPOCA_FRAMES } from "./videos/epoca/Epoca";
 export const Root: React.FC = () => (
   <>
@@ -35,5 +37,7 @@ export const Root: React.FC = () => (
     <Composition id="Volumen3D" component={Volumen3D} durationInFrames={1} fps={30} width={600} height={1000} />
     <Composition id="Vestuario" component={Vestuario} durationInFrames={2} fps={30} width={1080} height={1920} />
     <Composition id="EpocaShort" component={EpocaShort} durationInFrames={EPOCA_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="TurcoTexto" component={TurcoTexto} durationInFrames={TURCO_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="TurcoShort" component={TurcoShort} durationInFrames={TURCO_FRAMES} fps={30} width={1080} height={1920} />
   </>
 );

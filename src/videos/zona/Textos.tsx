@@ -1,0 +1,85 @@
+// Títulos y subtítulos de los videos nuevos, dentro de la zona segura, encima de public/base.mp4.
+// Uso en el Overlay de un video nuevo:  export const XTexto = () => <Textos titles={TITLES} phrases={PHRASES} />;
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { AbsoluteFill, OffthreadVideo, continueRender, delayRender, staticFile, useCurrentFrame } from "remotion";
+import { CX, ZONA } from "./zona";
+
+const W = 1080, H = 1920, FPS = 30, INK = "#1E1E24";
+const MAXT = 744, MAXS = W - ZONA.left - ZONA.right; // MAXT deja sitio para el borde del título
+const TAM_TITULO = 84, TAM_SUB = 76, ESP = 32;
+/** [inicio s, fin s, texto, claro (blanco con borde)] */
+export type Titulo = [number, number, string, boolean?];
+/** [inicio s, fin s, frase] */
+export type Frase = [number, number, string];
+
+const font = (px: number) => `700 ${px}px Fredoka, Nunito, sans-serif`;
+function spring(f: number, d = 10, k = 100) {
+  if (f <= 0) return 0;
+  let x = 0, v = 0; const n = Math.ceil(f * 4), dt = 1 / (FPS * 4);
+  for (let i = 0; i < n; i++) { const a = -k * (x - 1) - d * v; v += a * dt; x += v * dt; }
+  return x;
+}
+function wrap(ctx: CanvasRenderingContext2D, text: string) {
+  const lines: string[] = []; let cur = "";
+  for (const w of text.split(/\s+/).filter(Boolean)) { const t = cur ? cur + " " + w : w; if (ctx.measureText(t).width <= MAXT || !cur) cur = t; else { lines.push(cur); cur = w; } }
+  if (cur) lines.push(cur); return lines;
+}
+function titulo(ctx: CanvasRenderingContext2D, text: string, lf: number, claro: boolean) {
+  let size = TAM_TITULO, lines: string[];
+  for (;;) { ctx.font = font(size); lines = wrap(ctx, text); if ((lines.length <= 3 && lines.every((l) => ctx.measureText(l).width <= MAXT)) || size <= 48) break; size -= 4; }
+  const lh = size * 1.05, h = lines.length * lh, p = spring(lf, 10, 140), cy = ZONA.top + h / 2;
+  if (p <= 0.001) return;
+  ctx.save(); ctx.globalAlpha = Math.min(1, p * 2); ctx.translate(CX, cy); ctx.scale(p, p); ctx.translate(-CX, -cy);
+  ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
+  lines.forEach((l, i) => {
+    const y = ZONA.top + i * lh + size * 0.02;
+    if (claro) { ctx.lineWidth = 16; ctx.strokeStyle = INK; ctx.strokeText(l, CX, y); }
+    ctx.fillStyle = claro ? "#FFFFFF" : INK; ctx.fillText(l, CX, y);
+  });
+  ctx.restore();
+}
+function subs(ctx: CanvasRenderingContext2D, [a, b, text]: Frase, t: number) {
+  const pal = text.replace(/[.…]/g, "").split(/\s+/).filter(Boolean);
+  const pes = pal.map((p) => p.length + 3), tot = pes.reduce((x, y) => x + y, 0);
+  let acc = 0; const ini = pes.map((w) => { const v = (a + (acc / tot) * Math.max(0.1, b - a)) * FPS; acc += w; return v; });
+  const lf = t * FPS; let act = -1; ini.forEach((v, i) => { if (lf >= v) act = i; }); if (act < 0) return;
+  ctx.font = font(TAM_SUB);
+  const ancho = (g: number[]) => g.reduce((x, j) => x + ctx.measureText(pal[j].toUpperCase()).width, 0) + ESP * (g.length - 1);
+  const grupos: number[][] = []; let cur: number[] = [];
+  pal.forEach((_, i) => { if (cur.length && (cur.length >= 3 || ancho([...cur, i]) > MAXS)) { grupos.push(cur); cur = [i]; } else cur.push(i); });
+  grupos.push(cur);
+  const g = grupos.find((x) => x.includes(act))!;
+  let fs = TAM_SUB; while (ancho(g) > MAXS && fs > 50) { fs -= 4; ctx.font = font(fs); } // solo una palabra larguísima
+  const cy = H - ZONA.bottom - (fs * 1.15) / 2; let x = CX - ancho(g) / 2;
+  ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.lineJoin = "round";
+  for (const i of g) {
+    const w = pal[i].toUpperCase(), ww = ctx.measureText(w).width, on = i === act;
+    if (lf >= ini[i]) {
+      const sc = 0.6 + 0.4 * spring(lf - ini[i], 12, 200);
+      ctx.save(); ctx.translate(x + ww / 2, cy - (on ? 6 : 0)); ctx.scale(sc, sc); ctx.font = font(fs); ctx.lineWidth = 23; ctx.strokeStyle = INK;
+      ctx.strokeText(w, -ww / 2, 0); ctx.fillStyle = on ? "#FFD93D" : "#FFFFFF"; ctx.fillText(w, -ww / 2, 0); ctx.restore();
+    }
+    x += ww + ESP;
+  }
+}
+export const Textos: React.FC<{ titles: Titulo[]; phrases: Frase[] }> = ({ titles, phrases }) => {
+  const f = useCurrentFrame(), t = f / FPS, ref = useRef<HTMLCanvasElement>(null);
+  const [handle] = useState(() => delayRender("font"));
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    new FontFace("Fredoka", `url(${staticFile("fredoka700.woff2")})`, { weight: "700" }).load()
+      .then((x) => { (document.fonts as unknown as { add: (f: FontFace) => void }).add(x); setReady(true); continueRender(handle); });
+  }, [handle]);
+  useLayoutEffect(() => {
+    const c = ref.current; if (!c || !ready) return;
+    const ctx = c.getContext("2d")!; ctx.clearRect(0, 0, W, H);
+    const ti = titles.find(([a, b]) => t >= a && t < b); if (ti) titulo(ctx, ti[2], f - Math.round(ti[0] * FPS), !!ti[3]);
+    const ph = phrases.find(([a, b], i) => t >= a && t < Math.min(b + 0.35, phrases[i + 1]?.[0] ?? 1e9)); if (ph) subs(ctx, ph, t);
+  }, [f, ready, t, titles, phrases]);
+  return (
+    <AbsoluteFill>
+      <OffthreadVideo src={staticFile("base.mp4")} muted />
+      <canvas ref={ref} width={W} height={H} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
+    </AbsoluteFill>
+  );
+};

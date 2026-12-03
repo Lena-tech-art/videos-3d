@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { AbsoluteFill, getInputProps, staticFile, useCurrentFrame } from "remotion";
+import { PROF_ON } from "../fondo/profundidad";
+import { CapaFondo } from "../fondo/CapaFondo";
 const _ff = typeof document !== "undefined" ? new FontFace("Fredoka", `url(${staticFile("fredoka700.woff2")})`, { weight: "700" }) : null;
 if (_ff) _ff.load().then((x) => (document.fonts as unknown as { add: (f: FontFace) => void }).add(x));
 import { ThreeCanvas } from "@remotion/three";
@@ -59,7 +61,7 @@ const Inner: React.FC<{ id: number }> = ({ id }) => {
 const dprOverride = () => (getInputProps() as { post?: { dpr?: number } }).post?.dpr;
 const ShotView: React.FC<{ id: number; alpha: number }> = ({ id, alpha }) => (
   <AbsoluteFill style={{ opacity: alpha }}>
-    <ThreeCanvas width={1080} height={1920} {...(dprOverride() ? { dpr: dprOverride() } : {})} shadows gl={{ antialias: false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0 }}
+    <ThreeCanvas width={1080} height={1920} {...(dprOverride() ? { dpr: dprOverride() } : {})} shadows={PROF_ON ? "percentage" : true} gl={{ antialias: false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0 }}
       camera={{ fov: 40, near: 0.1, far: 1500 }}>
       <Inner id={id} />
     </ThreeCanvas>
@@ -73,6 +75,7 @@ export const TurcoShort: React.FC = () => {
   return (
     <AbsoluteFill style={{ background: "#cfe3f2" }}>
       {layersAt(f).map((l, i) => <ShotView key={i ? "over" : "base"} id={l.id} alpha={l.alpha} />)}
+      <CapaFondo f={f} luz={(SHOTS.find((s) => s.id === layersAt(f)[0].id) ?? SHOTS[0]).light} interior={true} />
       {flash > 0 && <AbsoluteFill style={{ background: "#ffffff", opacity: flash }} />}
     </AbsoluteFill>
   );

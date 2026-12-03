@@ -8,6 +8,7 @@ import { TONE, CHAR, untone } from "../bridge/shade";
 import { NOINK } from "../bridge/ink";
 import { Pool, Actor, Fx } from "../bridge/cast";
 import { ESCENAS, animar } from "./scenes";
+import { PROF_ON, nieblaProf, capasLejanas, detallesPiso, CIELO_FRAG } from "../fondo/profundidad";
 import { FPS, SHOTS, ShotDef, camAt, V3 } from "./story";
 
 const MOON = new THREE.Vector3(-0.28, 0.42, -1).normalize();
@@ -41,9 +42,10 @@ export class World {
     const R = this.root;
     this.skyMat = new THREE.ShaderMaterial({
       uniforms: { c0: { value: new THREE.Color() }, c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() },
-        c3: { value: new THREE.Color() }, c4: { value: new THREE.Color() }, e: { value: new THREE.Vector4() } },
+        c3: { value: new THREE.Color() }, c4: { value: new THREE.Color() }, e: { value: new THREE.Vector4() },
+        sunD: { value: new THREE.Vector3(1, 0.5, 0) }, glowC: { value: new THREE.Color(1, 0.85, 0.6) }, glowK: { value: 0.35 } },
       vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform vec3 c0, c1, c2, c3, c4; uniform vec4 e; varying vec3 vP;
+      fragmentShader: PROF_ON ? CIELO_FRAG : `uniform vec3 c0, c1, c2, c3, c4; uniform vec4 e; varying vec3 vP;
         void main(){ float el = asin(clamp(normalize(vP).y, -1.0, 1.0));
           vec3 c = mix(c0, c1, smoothstep(0.0, e.x, el)); c = mix(c, c2, smoothstep(e.x, e.y, el));
           c = mix(c, c3, smoothstep(e.y, e.z, el)); c = mix(c, c4, smoothstep(e.z, e.w, el)); gl_FragColor = vec4(c, 1.0); }`,
@@ -67,6 +69,11 @@ export class World {
     }
 
     ESCENAS.forEach((make, i) => { const g = new THREE.Group(); g.visible = false; make(g); this.scenes[i] = g; R.add(g); });
+    if (PROF_ON) { // capas lejanas y detalles del piso en los exteriores (palacio y cuarto son interiores)
+      capasLejanas(this.scenes[2], "campo", 40); capasLejanas(this.scenes[3], "campo", 40); capasLejanas(this.scenes[4], "campo", 40);
+      capasLejanas(this.scenes[5], "campo", 60); capasLejanas(this.scenes[6], "bosque", 40);
+      detallesPiso(this.scenes[3]); detallesPiso(this.scenes[4]); detallesPiso(this.scenes[5], [-9, 9, -25, 4]); detallesPiso(this.scenes[6]);
+    }
     R.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.layers.isEnabled(NOINK)) { o.castShadow = true; o.receiveShadow = true; } });
   }
 
@@ -156,7 +163,8 @@ export class World {
     const e = K.sky.e.map((d) => THREE.MathUtils.degToRad(d));
     su.e.value.set(e[1], e[2], e[3], e[4]);
     this.sky.position.copy(cam.position);
-    untone(L.fog, this.fog.color); this.fog.near = L.fogNear; this.fog.far = L.fogFar;
+    if (PROF_ON) nieblaProf(this.fog, s.light, untone, id <= 2); else { untone(L.fog, this.fog.color); this.fog.near = L.fogNear; this.fog.far = L.fogFar; }
+    if (PROF_ON) { su.sunD.value.copy(sunDir); su.glowK.value = s.light === "night" ? 0 : s.light === "golden" ? 0.6 : 0.35; this.sun.shadow.radius = 5; }
     scene.fog = this.fog; scene.background = null;
     this.sunDisc.visible = s.light !== "day";
     (this.sunDisc.material as THREE.SpriteMaterial).color.set(s.light === "night" ? new THREE.Color(3.2, 3.2, 2.8) : new THREE.Color(6.0, 4.4, 2.4));
@@ -172,7 +180,7 @@ export class World {
       a.mesh.visible = true; a.mesh.position.set(p.x, p.y, p.z);
       a.mesh.rotation.set(0, Math.atan2(cam.position.x - p.x, cam.position.z - p.z), 0);
       a.mesh.scale.set(p.mirror ? -1 : 1, 1, 1);
-      a.mesh.castShadow = L.actorShadow;
+      a.mesh.castShadow = PROF_ON || L.actorShadow;
     });
     for (let i = places.length; i < this.actors.length; i++) this.actors[i].mesh.visible = false;
     const cc = s.light === "golden" ? "#8a7f9c" : s.light === "night" ? "#3a3f5c" : "#7b7f9c";

@@ -1,3 +1,5 @@
+import { MonaShort, MONA_FRAMES } from "./videos/monalisa/Mona";
+import { MonaTexto } from "./videos/monalisa/Overlay";
 import { Sello3DFotos, SELLO3D_FOTOS } from "./videos/personajes3d/Sello3DFotos";
 import React from "react";
 import { Sello } from "./videos/pruebas/Sello";
@@ -22,6 +24,8 @@ import { TurcoTexto } from "./videos/turco/Overlay";
 import { EpocaShort, EPOCA_FRAMES } from "./videos/epoca/Epoca";
 export const Root: React.FC = () => (
   <>
+    <Composition id="MonaShort" component={MonaShort} durationInFrames={MONA_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="MonaTexto" component={MonaTexto} durationInFrames={MONA_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="Sello3D" component={Sello3DFotos} durationInFrames={SELLO3D_FOTOS.length} fps={30} width={600} height={1000} />
     <Composition id="Sello" component={Sello} durationInFrames={4} fps={30} width={1080} height={1920} />
     <Composition id="PolloShort" component={PolloShort} durationInFrames={POLLO_FRAMES} fps={30} width={1080} height={1920} />

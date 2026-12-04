@@ -3,6 +3,7 @@
 // Los personajes salen con los mismos huesos que Byron 3D, así que se mueven con poseByron3D y giro (fase 2).
 import * as THREE from "three";
 import { part, M, S, Cy, Bx, INK, faceTex, drawFace3D, Cara3D, Objeto3D } from "./byron3d";
+import { texSello, panueloSello, ROJO, CaraSello } from "./sello3d";
 export { poseByron3D as posePersona3D, giro } from "./byron3d";
 
 export type Cuerpo = "hombre" | "mujer" | "nino" | "nina";
@@ -23,7 +24,12 @@ export type Persona3D = {
   toga?: string;     // color de la toga cuando va encima
   sombreroColor?: string;
   cara?: Cara3D;
+  /** diseño nuevo (solo videos nuevos): grueso, cejas arqueadas, sin nariz, bigote delgado, detalles rojos */
+  sello?: boolean;
 };
+const SELLO_CARA: Record<Cara3D, CaraSello> = { sly: "picaro", neutral: "normal", grin: "contento", shock: "sorprendido", angry: "enojado", scared: "asustado", stern: "serio" };
+/** acepta las caras de antes y las nuevas (risa, nervioso...) */
+const caraSello = (c: string): CaraSello => (SELLO_CARA as Record<string, CaraSello>)[c] ?? (c as CaraSello);
 export const PIELES = ["#ffe2c2", "#f5c9a0", "#ecd0b6", "#c99067", "#8d5a3b"];
 
 type V = [number, number, number];
@@ -36,6 +42,10 @@ const CUERPOS: Record<Cuerpo, B> = {
 };
 
 // ---------- ayudas ----------
+const Tubo = new THREE.CylinderGeometry(1, 1, 1, 36, 1, true);
+const tramo = (g: THREE.Object3D, col: string, rad: number, y0: number, y1: number) => {
+  for (const [rr, mat] of [[rad, M(col)], [rad + 0.013, new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide })]] as const) { const m = new THREE.Mesh(Tubo, mat); m.position.y = (y0 + y1) / 2; m.scale.set(rr, Math.abs(y0 - y1), rr); g.add(m); }
+};
 const DS = (col: string) => { const m = M(col); m.side = THREE.DoubleSide; return m; };
 const INKM = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 /** contorno de tinta empujando la malla por sus normales (para tornos y piezas grandes que no son de tamaño 1) */
@@ -120,9 +130,9 @@ const EXTRAS: Record<Ropa, (c: Ctx) => void> = {
     const K = skirtGroup(c, yTop, 1);
     addLathe(K, [[b.r1 + 0.14, yBot], [b.r1 + 0.08, yBot * 0.5], [b.r1 + d, 0]], col, 0.8, 0.95, 1.05);
     for (const A of c.arms) {
-      const L = b.ua + 0.1, geo = new THREE.CylinderGeometry(b.armR + 0.022, b.armR + 0.1, L, 28, 1, true);
+      const L = b.ua + 0.1, w = c.o.sello ? 0.062 : 0.1, geo = new THREE.CylinderGeometry(b.armR + (c.o.sello ? 0.014 : 0.022), b.armR + w, L, 28, 1, true);
       const m = new THREE.Mesh(geo, DS(col)); m.position.set(0, -L / 2 + 0.03, -0.01); A.add(m);
-      ring(A, b.armR + 0.1, 0.008, INK, [0, -L + 0.03, -0.01], 1, 0);
+      ring(A, b.armR + w, 0.008, INK, [0, -L + 0.03, -0.01], 1, 0);
     }
     if (solo) for (const s of [-1, 1]) part(c.up, Bx, "#f4f1ea", [s * 0.022 * c.k, Y(0.9), c.zf(0.9) + 0.03], [0.035 * c.k, 0.1 * c.kv, 0.01], [-0.2, 0, s * 0.08], 0.015);
   },
@@ -130,11 +140,15 @@ const EXTRAS: Record<Ropa, (c: Ctx) => void> = {
   chaqueta1800: (c) => {
     const { Y, zf, k, kv, o } = c, coat = c.o.color ?? "#232838", hi = shade(coat, 1.22), white = "#f1efe6", vest = o.color2 ?? white;
     part(c.up, S, vest, [0, Y(0.413), zf(0.413) - 0.082], [0.13 * k, 0.27 * kv, 0.095], [0, 0, 0], 0.02);
-    for (const f of [0.222, 0.381, 0.54]) part(c.up, S, o.detalle ?? "#e8c45a", [0, Y(f), zf(f) + 0.014], [0.019, 0.019, 0.012], [0, 0, 0], 0);
+    for (const f of [0.222, 0.381, 0.54]) part(c.up, S, o.sello ? ROJO : o.detalle ?? "#e8c45a", [0, Y(f), zf(f) + 0.014], [0.019, 0.019, 0.012], [0, 0, 0], 0);
     for (const s of [-1, 1]) part(c.up, Bx, hi, [s * 0.14 * k, Y(0.667), zf(0.667) - 0.013], [0.05 * k, 0.24 * kv, 0.018], [-0.25, s * 0.35, s * 0.32], 0.02);
     for (const s of [-1, 1]) { const T = new THREE.Group(); T.position.set(s * 0.1 * k, Y(0), -(c.R(0) * 0.78 - 0.06)); T.rotation.set(0.07, s * 0.15, s * 0.04); c.up.add(T); c.tails.push(T);
       part(T, Bx, coat, [0, -0.23 * kv, 0], [0.2 * k, 0.46 * kv, 0.06], [0, 0, 0], 0.03); }
     part(c.up, new THREE.CylinderGeometry(0.15, 0.19, 0.13, 28, 1, true), coat, [0, Y(0.968), -0.01], [k, kv, 0.85 * k], [0, 0, 0], 0);
+    if (o.sello) { // la chaqueta tapa la cola por detrás
+      const geo = lathe([[c.b.r1 * 0.8, Y(-0.13)], [c.b.r1 * 0.97 + 0.016, Y(-0.05)], [c.b.r1 + 0.018, Y(0.13)]], 0.8, 0.8, Math.PI * 0.56, Math.PI * 0.88);
+      c.up.add(new THREE.Mesh(geo, DS(coat))); }
+    if (o.sello) return; // en el diseño nuevo va el pañuelo rojo en vez del corbatín
     for (const s of [-1, 1]) part(c.up, new THREE.ConeGeometry(1, 1, 12), "#ffffff", [s * 0.07 * k, Y(1.016), zf(0.97) + 0.036], [0.04 * k, 0.1 * kv, 0.02], [0.3, 0, s * 0.5], 0.015);
     part(c.up, S, "#ffffff", [0, Y(0.905), zf(0.905) + 0.04], [0.035 * k, 0.035 * k, 0.03], [0, 0, 0], 0.015);
     for (const s of [-1, 1]) part(c.up, S, "#ffffff", [s * 0.065 * k, Y(0.905), zf(0.905) + 0.035], [0.06 * k, 0.04 * k, 0.03], [0, 0, s * 0.25], 0.015);
@@ -158,7 +172,7 @@ const EXTRAS: Record<Ropa, (c: Ctx) => void> = {
     const sash = o.detalle ?? "#f4f1ea";
     ring(c.up, R(fw) + 0.02, 0.03, sash, [0, yw, 0]);
     for (const s of [-1, 1]) part(c.up, S, sash, [s * 0.06 * c.k, yw, -(R(fw) * 0.78 + 0.035)], [0.07 * c.k, 0.045, 0.035], [0, 0, s * 0.3], 0.015);
-    for (const A of c.arms) part(A, S, col, [0, -0.035, 0], [b.armR * 2.05, b.armR * 1.9, b.armR * 2.05], [0, 0, 0], 0.03);
+    if (!o.sello) for (const A of c.arms) part(A, S, col, [0, -0.035, 0], [b.armR * 2.05, b.armR * 1.9, b.armR * 2.05], [0, 0, 0], 0.03);
     ring(c.up, R(0.92) + 0.006, 0.018, "#f4f1ea", [0, Y(0.92), 0]);
   },
   // armadura: peto, hombreras, coderas, rodilleras, faldar de láminas y gola
@@ -199,7 +213,7 @@ const EXTRAS: Record<Ropa, (c: Ctx) => void> = {
       const ap = lathe([[rb + 0.012, yb * 0.72], [b.r1 + 0.07, yb * 0.5 * 0.72 + 0.0], [b.r1 + 0.037, 0]], 0.8, 0.95, -0.75, 1.5);
       K.add(new THREE.Mesh(ap, DS("#efe8d8")));
       ring(c.up, b.r1 + 0.035, 0.02, "#efe8d8", [0, yw, 0], 0.8, 0.006);
-      for (const A of c.arms) part(A, S, "#f1ead8", [0, -0.03, 0], [b.armR * 1.8, b.armR * 1.8, b.armR * 1.8], [0, 0, 0], 0.025);
+      if (!o.sello) for (const A of c.arms) part(A, S, "#f1ead8", [0, -0.03, 0], [b.armR * 1.8, b.armR * 1.8, b.armR * 1.8], [0, 0, 0], 0.025);
     }
   },
 };
@@ -253,16 +267,16 @@ const PEINADOS: Record<Peinado, (h: THREE.Group, HS: V, col: string, cubre: bool
 };
 
 // ---------- barbas (en coordenadas de la cabeza; la boca queda a la vista) ----------
-const BARBAS: Record<Exclude<Barba, null>, (h: THREE.Group, HS: V, col: string) => void> = {
+const BARBAS: Record<Exclude<Barba, null>, (h: THREE.Group, HS: V, col: string, sinBigote?: boolean) => void> = {
   bigote: (h, HS, col) => { const q = HS[0] / 0.44; for (const s of [-1, 1]) part(h, S, col, [s * 0.062 * q, -0.108 * q, 0.385 * q], [0.075 * q, 0.03 * q, 0.03 * q], [0, s * 0.25, -s * 0.32], 0.015); },
-  chivo: (h, HS, col) => { const q = HS[0] / 0.44; BARBAS.bigote(h, HS, col); part(h, S, col, [0, -0.36 * q, 0.265 * q], [0.055 * q, 0.085 * q, 0.05 * q], [0.6, 0, 0], 0.02); },
-  completa: (h, HS, col) => { const q = HS[0] / 0.44;
+  chivo: (h, HS, col, sin) => { const q = HS[0] / 0.44; if (!sin) BARBAS.bigote(h, HS, col); part(h, S, col, [0, -0.36 * q, 0.265 * q], [0.055 * q, 0.085 * q, 0.05 * q], [0.6, 0, 0], 0.02); },
+  completa: (h, HS, col, sin) => { const q = HS[0] / 0.44;
     const g = new THREE.SphereGeometry(1, 48, 20, Math.PI / 2 - 1.55, 3.1, Math.PI * 0.67, Math.PI * 0.33);
     const m = new THREE.Mesh(g, DS(col)); m.scale.set(HS[0] * 1.05, HS[1] * 1.05, HS[2] * 1.07); h.add(m);
     part(h, S, col, [0, -0.38 * q, 0.2 * q], [0.22 * q, 0.16 * q, 0.17 * q], [0.3, 0, 0], 0.025);
     for (const s of [-1, 1]) part(h, S, col, [s * 0.39 * q, -0.08 * q, 0.1 * q], [0.06 * q, 0.17 * q, 0.08 * q], [0, 0, 0], 0.02);
-    BARBAS.bigote(h, HS, col); },
-  larga: (h, HS, col) => { const q = HS[0] / 0.44; BARBAS.completa(h, HS, col);
+    if (!sin) BARBAS.bigote(h, HS, col); },
+  larga: (h, HS, col, sin) => { const q = HS[0] / 0.44; BARBAS.completa(h, HS, col, sin);
     part(h, S, col, [0, -0.6 * q, 0.2 * q], [0.17 * q, 0.3 * q, 0.1 * q], [0.25, 0, 0], 0.025); },
 };
 
@@ -312,9 +326,11 @@ const SOMBREROS: Record<Exclude<Sombrero, null>, (h: THREE.Group, HS: V, o: Pers
 
 // ---------- el personaje ----------
 export const persona3D = (o: Persona3D) => {
-  const b = CUERPOS[o.cuerpo], span = b.top - b.hip, k = b.chest / 0.245, kv = span / 0.63;
+  const B0 = CUERPOS[o.cuerpo], N = !!o.sello;
+  const b: B = N ? { ...B0, legR: B0.legR * 1.3, armR: B0.armR * 1.36, shX: B0.shX + 0.027, hipX: B0.hipX + 0.012, hand: B0.hand * 1.48, foot: [B0.foot[0] * 1.2, B0.foot[1] * 1.1, B0.foot[2] * 1.1] } : B0;
+  const span = b.top - b.hip, k = b.chest / 0.245, kv = span / 0.63;
   const capas = Array.isArray(o.ropa) ? o.ropa : [o.ropa];
-  const base = BASES[capas[0]](o, b), skin = o.piel ?? PIELES[1];
+  const base0 = BASES[capas[0]](o, b), base = N ? { ...base0, puno: ROJO } : base0, skin = o.piel ?? PIELES[1];
   const Y = (f: number) => b.hip + f * span;
   const prof: [number, number][] = [[-0.13, 0], [-0.12, b.r1 * 0.74], [-0.05, b.r1 * 0.94], [0.16, b.r1], [0.43, b.waist], [0.67, b.chest], [0.86, b.chest * 0.8], [0.97, b.chest * 0.45], [1, 0]];
   const R = (f: number) => { for (let i = 1; i < prof.length; i++) if (f <= prof[i][0]) { const [f0, r0] = prof[i - 1], [f1, r1] = prof[i]; return r0 + ((f - f0) / (f1 - f0)) * (r1 - r0); } return 0; };
@@ -327,29 +343,40 @@ export const persona3D = (o: Persona3D) => {
     const K = new THREE.Group(); K.position.set(0, -b.th, 0); L.add(K); knees.push(K);
     const F = new THREE.Group(); F.position.set(0, -b.sh, 0); K.add(F); ankles.push(F);
     if (base.pierna) {
-      part(L, Cy, base.pierna, [0, -b.th / 2, 0], [b.legR, b.th, b.legR]);
+      if (N) { tramo(L, base.pierna, b.legR, 0, -b.th); part(K, S, base.pierna, [0, 0, 0], [b.legR, b.legR, b.legR], [0, 0, 0], 0.03); tramo(K, base.pierna, b.legR * 0.98, 0, -b.sh + 0.02); }
+      else { part(L, Cy, base.pierna, [0, -b.th / 2, 0], [b.legR, b.th, b.legR]);
       part(K, S, base.pierna, [0, 0, 0], [b.legR, b.legR, b.legR], [0, 0, 0], 0);
-      part(K, Cy, base.pierna, [0, -b.sh / 2, 0], [b.legR * 0.95, b.sh, b.legR * 0.95]);
+      part(K, Cy, base.pierna, [0, -b.sh / 2, 0], [b.legR * 0.95, b.sh, b.legR * 0.95]); }
       if (base.botaAlta) part(K, Cy, base.bota, [0, -b.sh * 0.72, 0], [b.legR * 1.12, b.sh * 0.56, b.legR * 1.12], [0, 0, 0], 0.03);
     } else part(K, Cy, skin, [0, -b.sh * 0.8, 0], [b.legR * 0.7, b.sh * 0.4, b.legR * 0.7], [0, 0, 0], 0.02);
-    part(F, S, base.bota, [0, -0.01, b.foot[2] * 0.3], b.foot);
+    part(F, S, base.bota, [0, N ? 0.004 : -0.01, b.foot[2] * 0.3], b.foot);
+    if (N) part(F, Cy, ROJO, [0, -b.foot[1] * 0.72, b.foot[2] * 0.3], [b.foot[0] * 0.98, 0.032, b.foot[2] * 0.97], [0, 0, 0], 0.022);
   }
   // parte de arriba: gira e inclina desde la cadera
   const torso = new THREE.Group(); torso.position.set(0, b.hip, 0); body.add(torso);
   const up = new THREE.Group(); up.position.set(0, -b.hip, 0); torso.add(up);
   addLathe(up, prof.map(([f, r]) => [r, Y(f)] as [number, number]), base.torso, 0.78, 0.78, 0, 0.014);
+  // pantalón de verdad: la cadera va del color del pantalón
+  if (N && base.pierna) {
+    const cad: [number, number][] = [[0, Y(-0.135)], [b.r1 * 0.76, Y(-0.125)], [b.r1 * 0.95 + 0.006, Y(-0.05)], [b.r1 + 0.007, Y(0.1)]];
+    const cm = addLathe(up, cad, base.pierna, 0.78, 0.78, 0, 0.012), n = cm.geometry.attributes.normal, v = new THREE.Vector3();
+    for (let i = 0; i < n.count; i++) { v.set(n.getX(i), 0.12, n.getZ(i)); if (v.x * v.x + v.z * v.z < 1e-4) v.set(0, 0, 1); v.normalize(); n.setXYZ(i, v.x, v.y, v.z); }
+    ring(up, b.r1 + 0.008, 0.018, shade(base.pierna, 0.8), [0, Y(0.1), 0]);
+  }
   // brazos
   const arms: THREE.Group[] = [], elbows: THREE.Group[] = [], hands: THREE.Group[] = [];
   for (const s of [-1, 1]) {
     const A = new THREE.Group(); A.position.set(s * b.shX, Y(0.76), 0); A.rotation.z = s * 0.1; up.add(A); arms.push(A);
-    part(A, S, base.manga, [0, 0, 0], [b.armR * 1.03, b.armR * 1.03, b.armR * 1.03], [0, 0, 0], 0);
-    part(A, Cy, base.manga, [0, -b.ua / 2, 0], [b.armR, b.ua, b.armR]);
+    if (N) { part(A, S, base.manga, [0, 0, 0], [b.armR * 1.13, b.armR * 1.13, b.armR * 1.13], [0, 0, 0], 0.03); tramo(A, base.manga, b.armR, -0.01, -b.ua); part(A, S, base.manga, [-s * 0.004, -0.012, 0], [b.armR * 1.1, b.armR * 1.11, b.armR * 1.1], [0, 0, 0], 0); }
+    else { part(A, S, base.manga, [0, 0, 0], [b.armR * 1.03, b.armR * 1.03, b.armR * 1.03], [0, 0, 0], 0);
+    part(A, Cy, base.manga, [0, -b.ua / 2, 0], [b.armR, b.ua, b.armR]); }
     const E = new THREE.Group(); E.position.set(0, -b.ua, 0); A.add(E); elbows.push(E);
     const fore = base.antebrazo ?? base.manga;
-    part(E, S, fore, [0, 0, 0], [b.armR * 0.97, b.armR * 0.97, b.armR * 0.97], [0, 0, 0], 0);
-    part(E, Cy, fore, [0, -b.fa / 2, 0], [b.armR * 0.9, b.fa, b.armR * 0.9]);
-    if (base.puno) part(E, Cy, base.puno, [0, -b.fa + 0.005, 0], [b.armR * 0.85, 0.04, b.armR * 0.85], [0, 0, 0], 0.02);
-    const H = new THREE.Group(); H.position.set(0, -b.fa - 0.06 * (b.hand / 0.055), 0); E.add(H); hands.push(H);
+    if (N) { part(E, S, fore, [0, 0, 0], [b.armR * 0.96, b.armR * 0.96, b.armR * 0.96], [0, 0, 0], 0.03); tramo(E, fore, b.armR * 0.95, 0, -b.fa); }
+    else { part(E, S, fore, [0, 0, 0], [b.armR * 0.97, b.armR * 0.97, b.armR * 0.97], [0, 0, 0], 0);
+    part(E, Cy, fore, [0, -b.fa / 2, 0], [b.armR * 0.9, b.fa, b.armR * 0.9]); }
+    if (base.puno) part(E, Cy, base.puno, [0, -b.fa + 0.005, 0], N ? [b.armR * 1.1, 0.055, b.armR * 1.1] : [b.armR * 0.85, 0.04, b.armR * 0.85], [0, 0, 0], N ? 0.024 : 0.02);
+    const H = new THREE.Group(); H.position.set(0, -b.fa - 0.06 * (B0.hand / 0.055) - (N ? 0.018 : 0), 0); E.add(H); hands.push(H);
     part(H, S, base.mano ?? skin, [0, 0, 0], [b.hand, b.hand * 1.09, b.hand]);
   }
   // cabeza grande con orejas y cara dibujada
@@ -357,12 +384,17 @@ export const persona3D = (o: Persona3D) => {
   const HS = b.HS, q = HS[0] / 0.44;
   part(head, S, skin, [0, 0, 0], HS);
   for (const s of [-1, 1]) part(head, S, skin, [s * HS[0] * 0.966, -0.02 * q, 0.02 * q], [0.05 * q, 0.085 * q, 0.055 * q], [0, 0, 0], 0.025);
-  const face = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.MeshBasicMaterial({ map: faceTexP(o.cara ?? "neutral", false, b.chica), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const conBigote = N && !!o.barba;
+  const rasgos = { bigote: conBigote ? o.barbaColor ?? o.pelo ?? "#6b4a2b" : null, ceja: o.pelo && !["#a8a8a8", "#2a1d18"].includes(o.pelo) ? shade(o.pelo, 0.6) : o.pelo === "#a8a8a8" ? "#8a8a8a" : "#3a2418", chica: b.chica };
+  const tx = (cc: Cara3D, blink: boolean) => (N ? texSello(caraSello(cc), blink, rasgos) : faceTexP(cc, blink, b.chica));
+  const face = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.MeshBasicMaterial({ map: tx(o.cara ?? "neutral", false), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   face.scale.set(HS[0] * 1.003, HS[1] * 1.003, HS[2] * 1.003); face.userData.face = true; head.add(face);
   const c: Ctx = { b, o, up, arms, elbows, knees, legs, tails: [], skirts: [], capas, Y, R, zf, k, kv, skin };
   for (const capa of capas) EXTRAS[capa](c);
+  // pañuelo rojo (hombres y niños, no las mujeres) y botones rojos en la camisa
+  if (N && !b.chica && !capas.includes("armadura")) { const P = new THREE.Group(), e = b.chest / 0.245 * 1.04; P.scale.set(e, kv, e * 1.04); P.position.y = Y(0.9) - 1.33 * kv; up.add(P); panueloSello(P); }
   if (o.peinado) PEINADOS[o.peinado](head, HS, o.pelo ?? "#3a2a20", o.sombrero === "yelmo" || o.sombrero === "panuelo" || o.sombrero === "cofia");
-  if (o.barba) BARBAS[o.barba](head, HS, o.barbaColor ?? o.pelo ?? "#3a2a20");
+  if (o.barba) { if (!N) BARBAS[o.barba](head, HS, o.barbaColor ?? o.pelo ?? "#3a2a20"); else if (o.barba !== "bigote") BARBAS[o.barba](head, HS, o.barbaColor ?? o.pelo ?? "#3a2a20", true); }
   if (o.sombrero) SOMBREROS[o.sombrero](head, HS, o);
   // objetos en la mano
   const pergamino = new THREE.Group();
@@ -384,7 +416,7 @@ export const persona3D = (o: Persona3D) => {
   };
   const faceMat = face.material as THREE.MeshBasicMaterial;
   g.userData = { paso: c.paso ?? 1, th: b.th, sh: b.sh, skirts: c.skirts, tails: c.tails, legs, knees, ankles, torso, elbows, arms, hands, body, head, held, objs, setObjeto, alto: b.headY + HS[1],
-    setCara: (cc: Cara3D, blink = false) => { const t = faceTexP(cc, blink, b.chica); if (faceMat.map !== t) { faceMat.map = t; faceMat.needsUpdate = true; } } };
+    setCara: (cc: Cara3D, blink = false) => { const t = tx(cc, blink); if (faceMat.map !== t) { faceMat.map = t; faceMat.needsUpdate = true; } } };
   return g;
 };
 

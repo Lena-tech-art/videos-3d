@@ -1,3 +1,4 @@
+import { Sello3DFotos, SELLO3D_FOTOS } from "./videos/personajes3d/Sello3DFotos";
 import React from "react";
 import { Sello } from "./videos/pruebas/Sello";
 import { Composition } from "remotion";
@@ -21,6 +22,7 @@ import { TurcoTexto } from "./videos/turco/Overlay";
 import { EpocaShort, EPOCA_FRAMES } from "./videos/epoca/Epoca";
 export const Root: React.FC = () => (
   <>
+    <Composition id="Sello3D" component={Sello3DFotos} durationInFrames={SELLO3D_FOTOS.length} fps={30} width={600} height={1000} />
     <Composition id="Sello" component={Sello} durationInFrames={4} fps={30} width={1080} height={1920} />
     <Composition id="PolloShort" component={PolloShort} durationInFrames={POLLO_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="PolloTexto" component={PolloTexto} durationInFrames={POLLO_FRAMES} fps={30} width={1080} height={1920} />

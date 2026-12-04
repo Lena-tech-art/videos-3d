@@ -1,4 +1,5 @@
 import React from "react";
+import { Sello } from "./videos/pruebas/Sello";
 import { Composition } from "remotion";
 import { PolloShort, POLLO_FRAMES } from "./videos/pollo/Pollo";
 import { PolloTexto } from "./videos/pollo/Overlay";
@@ -20,6 +21,7 @@ import { TurcoTexto } from "./videos/turco/Overlay";
 import { EpocaShort, EPOCA_FRAMES } from "./videos/epoca/Epoca";
 export const Root: React.FC = () => (
   <>
+    <Composition id="Sello" component={Sello} durationInFrames={4} fps={30} width={1080} height={1920} />
     <Composition id="PolloShort" component={PolloShort} durationInFrames={POLLO_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="PolloTexto" component={PolloTexto} durationInFrames={POLLO_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="CerdoShort" component={CerdoShort} durationInFrames={CERDO_FRAMES} fps={30} width={1080} height={1920} />

@@ -1,3 +1,5 @@
+import { FloreroShort, FLORERO_FRAMES } from "./videos/florero/Florero";
+import { FloreroTexto } from "./videos/florero/Overlay";
 import { RoyShort, ROY_FRAMES } from "./videos/roy/Roy";
 import { RoyTexto } from "./videos/roy/Overlay";
 import { RoyFotos } from "./videos/roy/Fotos";
@@ -27,6 +29,8 @@ import { TurcoTexto } from "./videos/turco/Overlay";
 import { EpocaShort, EPOCA_FRAMES } from "./videos/epoca/Epoca";
 export const Root: React.FC = () => (
   <>
+    <Composition id="FloreroShort" component={FloreroShort} durationInFrames={FLORERO_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="FloreroTexto" component={FloreroTexto} durationInFrames={FLORERO_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="RoyShort" component={RoyShort} durationInFrames={ROY_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="RoyTexto" component={RoyTexto} durationInFrames={ROY_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="RoyFotos" component={RoyFotos} durationInFrames={2} fps={30} width={1080} height={1920} />

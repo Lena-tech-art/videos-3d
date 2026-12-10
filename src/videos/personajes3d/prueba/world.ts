@@ -9,6 +9,7 @@ import { Pen, bodyFront, fxContact, Outfit, Expr, Prop, EPOCA, SKINS } from "../
 import { LIGHTS, LOOK, LightPreset } from "../../bridge/lights";
 import { TONE, CHAR, untone } from "../../bridge/shade";
 import { NOINK } from "../../bridge/ink";
+import { CGI, aCGI } from "./cgi";
 import { Pool, Actor, Fx } from "../../bridge/cast";
 import { animar } from "../../epoca/scenes";
 import { ESCENAS } from "../../byron/scenes";
@@ -95,6 +96,7 @@ export class World {
     R.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.layers.isEnabled(NOINK)) { o.castShadow = true; o.receiveShadow = true; } });
     for (const mdl of models) mdl.traverse((o) => { o.receiveShadow = false; });
     this.cadena.traverse((o) => { o.receiveShadow = false; });
+    if (CGI) aCGI(R, [...models, this.cadena]);
   }
 
   private shotSun(id: number, s: ShotDef, L: LightPreset) {
@@ -182,6 +184,7 @@ export class World {
     su.e.value.set(e[1], e[2], e[3], e[4]);
     this.sky.position.copy(cam.position);
     if (PROF_ON) { nieblaProf(this.fog, s.light, untone, s.scene === 1); su.sunD.value.copy(sunDir); su.glowK.value = s.light === "night" ? 0 : s.light === "golden" ? 0.6 : 0.35; this.sun.shadow.radius = 5; }
+    if (CGI) { this.sun.shadow.radius = 9; this.sun.shadow.normalBias = 0.04; this.hemi.intensity *= 0.35; this.sun.intensity *= 1.1; this.sun.color.set("#fff7ef"); this.hemi.color.set("#dde8ff"); }
     else { untone(L.fog, this.fog.color); this.fog.near = L.fogNear; this.fog.far = L.fogFar; }
     scene.fog = this.fog; scene.background = null;
     this.sunDisc.visible = s.light !== "day";

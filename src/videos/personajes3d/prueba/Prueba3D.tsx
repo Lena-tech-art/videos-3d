@@ -10,6 +10,7 @@ import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
 import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "postprocessing";
 import { World } from "./world";
+import { CGI, ambienteCGI } from "./cgi";
 import { InkPass, noInkFallback } from "../../bridge/ink";
 import { LensBlur } from "../../bridge/lensblur";
 import { GradeEffect, GRADES, GRADE_STRENGTH, gradeFor } from "../../bridge/grade";
@@ -26,7 +27,8 @@ const fwd = new THREE.Vector3(), fpt = new THREE.Vector3();
 
 const Inner: React.FC<{ id: number }> = ({ id }) => {
   const f = useCurrentFrame();
-  const { camera, scene } = useThree();
+  const { camera, scene, gl } = useThree();
+  if (CGI) ambienteCGI(gl, scene);
   const world = useMemo(() => new World(), []);
   const fx = useMemo(() => ({
     ink: new InkPass(scene, camera as THREE.PerspectiveCamera),
@@ -38,7 +40,7 @@ const Inner: React.FC<{ id: number }> = ({ id }) => {
   useEffect(() => () => { (fx.ink as unknown as { dispose?: () => void }).dispose?.(); }, [fx]);
   const post = useMemo(() => (
     <EffectComposer multisampling={4}>
-      <primitive object={fx.ink} dispose={null} />
+      {CGI ? <></> : <primitive object={fx.ink} dispose={null} />}
       <primitive object={fx.lens.pre} dispose={null} />
       <primitive object={fx.lens.main} dispose={null} />
       <primitive object={fx.bloom} dispose={null} />

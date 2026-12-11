@@ -1,3 +1,5 @@
+import { GaleonShort, GALEON_FRAMES } from "./videos/galeon/Galeon";
+import { GaleonTexto } from "./videos/galeon/Overlay";
 import { AngelShort, ANGEL_FRAMES } from "./videos/angel/Angel";
 import { AngelTexto } from "./videos/angel/Overlay";
 import { FloreroShort, FLORERO_FRAMES } from "./videos/florero/Florero";
@@ -31,6 +33,8 @@ import { TurcoTexto } from "./videos/turco/Overlay";
 import { EpocaShort, EPOCA_FRAMES } from "./videos/epoca/Epoca";
 export const Root: React.FC = () => (
   <>
+    <Composition id="GaleonShort" component={GaleonShort} durationInFrames={GALEON_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="GaleonTexto" component={GaleonTexto} durationInFrames={GALEON_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="AngelShort" component={AngelShort} durationInFrames={ANGEL_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="AngelTexto" component={AngelTexto} durationInFrames={ANGEL_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="FloreroShort" component={FloreroShort} durationInFrames={FLORERO_FRAMES} fps={30} width={1080} height={1920} />

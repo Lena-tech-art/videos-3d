@@ -3,6 +3,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { AbsoluteFill, OffthreadVideo, continueRender, delayRender, staticFile, useCurrentFrame } from "remotion";
 import { CX, ZONA } from "./zona";
+import { FX, pulso, efectosFondo, campanita, transicion } from "./Efectos";
 
 const W = 1080, H = 1920, FPS = 30, INK = "#1E1E24";
 const MAXT = 744, MAXS = W - ZONA.left - ZONA.right; // MAXT deja sitio para el borde del título
@@ -24,10 +25,10 @@ function wrap(ctx: CanvasRenderingContext2D, text: string) {
   for (const w of text.split(/\s+/).filter(Boolean)) { const t = cur ? cur + " " + w : w; if (ctx.measureText(t).width <= MAXT || !cur) cur = t; else { lines.push(cur); cur = w; } }
   if (cur) lines.push(cur); return lines;
 }
-function titulo(ctx: CanvasRenderingContext2D, text: string, lf: number, claro: boolean) {
+function titulo(ctx: CanvasRenderingContext2D, text: string, lf: number, claro: boolean, extra = 0) {
   let size = TAM_TITULO, lines: string[];
   for (;;) { ctx.font = font(size); lines = wrap(ctx, text); if ((lines.length <= 3 && lines.every((l) => ctx.measureText(l).width <= MAXT)) || size <= 48) break; size -= 4; }
-  const lh = size * 1.05, h = lines.length * lh, p = spring(lf, 10, 140), cy = ZONA.top + h / 2;
+  const lh = size * 1.05, h = lines.length * lh, p = spring(lf, 10, 140) * (1 + extra), cy = ZONA.top + h / 2;
   if (p <= 0.001) return;
   ctx.save(); ctx.globalAlpha = Math.min(1, p * 2); ctx.translate(CX, cy); ctx.scale(p, p); ctx.translate(-CX, -cy);
   ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
@@ -62,7 +63,8 @@ function subs(ctx: CanvasRenderingContext2D, [a, b, text]: Frase, t: number) {
     x += ww + ESP;
   }
 }
-export const Textos: React.FC<{ titles: Titulo[]; phrases: Frase[] }> = ({ titles, phrases }) => {
+// fx (opcional, desde el 11 dic. 2026): efectos visuales de efectos.json (ver Efectos.ts); sin fx el video se ve como antes
+export const Textos: React.FC<{ titles: Titulo[]; phrases: Frase[]; fx?: FX }> = ({ titles, phrases, fx }) => {
   const f = useCurrentFrame(), t = f / FPS, ref = useRef<HTMLCanvasElement>(null);
   const [handle] = useState(() => delayRender("font"));
   const [ready, setReady] = useState(false);
@@ -73,9 +75,11 @@ export const Textos: React.FC<{ titles: Titulo[]; phrases: Frase[] }> = ({ title
   useLayoutEffect(() => {
     const c = ref.current; if (!c || !ready) return;
     const ctx = c.getContext("2d")!; ctx.clearRect(0, 0, W, H);
-    const ti = titles.find(([a, b]) => t >= a && t < b); if (ti) titulo(ctx, ti[2], f - Math.round(ti[0] * FPS), !!ti[3]);
+    if (fx) efectosFondo(ctx, fx, t);
+    const ti = titles.find(([a, b]) => t >= a && t < b); if (ti) { titulo(ctx, ti[2], f - Math.round(ti[0] * FPS), !!ti[3], pulso(fx, t)); if (fx) campanita(ctx, ti[2], t - ti[0]); }
     const ph = phrases.find(([a, b], i) => t >= a && t < Math.min(b + 0.35, phrases[i + 1]?.[0] ?? 1e9)); if (ph) subs(ctx, ph, t);
-  }, [f, ready, t, titles, phrases]);
+    if (fx) transicion(ctx, fx, t);
+  }, [f, ready, t, titles, phrases, fx]);
   return (
     <AbsoluteFill>
       <OffthreadVideo src={staticFile("base.mp4")} muted />

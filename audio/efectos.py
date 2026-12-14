@@ -97,15 +97,15 @@ def asiento():
     n = ns(0.25); t = _t(n); return fades((lp(_rz(n), 300) * 2 + np.sin(2 * np.pi * 90 * t)) * np.exp(-t * 22), 0.002, 0.03)
 
 SONIDOS = {k: v for k, v in globals().items() if callable(v) and not k.startswith('_') and k not in ('json', 're', 'efectos_auto', 'nivel_ambiente', 'eventos')}
-TRANS = ['iris', 'cortina', 'destello', 'pagina']
-SON_TRANS = {'iris': 'whoosh', 'cortina': 'swish', 'destello': 'brillo', 'pagina': 'papel'}
+TRANS = ['iris', 'rasgado', 'cortina', 'quemado', 'destello', 'humo', 'pagina', 'barrido', 'tinta', 'onda']
+SON_TRANS = {'iris': 'whoosh', 'cortina': 'swish', 'destello': 'brillo', 'pagina': 'papel', 'rasgado': 'papel', 'quemado': 'llamarada', 'humo': 'whoosh', 'barrido': 'swish', 'tinta': 'pop', 'onda': 'brillo'}
 SON_MARCA = {'!': 'sorpresa', 'sudor': 'sorpresa', '?': 'duda', 'enojo': 'enojo', 'estrellas': 'brillo'}
 
 def eventos(fx, titulos=()):
     """Lista [segundo, sonido, volumen] a partir de efectos.json (y de los títulos, para la campanita de los años)."""
     ev = []
     for i, c in enumerate(fx.get('cortes', [])):
-        t, tipo = (c, TRANS[(i + 1) % 4]) if not isinstance(c, list) else (c[0], c[1])
+        t, tipo = (c, TRANS[(i + 1) % len(TRANS)]) if not isinstance(c, list) else (c[0], c[1])
         if tipo != 'ninguna': ev.append([t, SON_TRANS[tipo], 0.45])
     for t in fx.get('golpes', []): ev.append([t, 'golpe', 1.0])
     for m in fx.get('marcas', []): ev.append([m[0], SON_MARCA.get(m[3], 'pop'), 0.5])

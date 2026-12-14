@@ -1,9 +1,9 @@
 // Títulos y subtítulos de los videos nuevos, dentro de la zona segura, encima de public/base.mp4.
 // Uso en el Overlay de un video nuevo:  export const XTexto = () => <Textos titles={TITLES} phrases={PHRASES} />;
 import React, { useLayoutEffect, useRef, useState } from "react";
-import { AbsoluteFill, OffthreadVideo, continueRender, delayRender, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Freeze, OffthreadVideo, continueRender, delayRender, staticFile, useCurrentFrame } from "remotion";
 import { CX, ZONA } from "./zona";
-import { FX, pulso, efectosFondo, campanita, transicion } from "./Efectos";
+import { FX, pulso, efectosFondo, campanita, transicion, trAB, mascaraAB, rasgadoPts, rasgadoMov } from "./Efectos";
 
 const W = 1080, H = 1920, FPS = 30, INK = "#1E1E24";
 const MAXT = 744, MAXS = W - ZONA.left - ZONA.right; // MAXT deja sitio para el borde del título
@@ -82,8 +82,27 @@ export const Textos: React.FC<{ titles: Titulo[]; phrases: Frase[]; fx?: FX }> =
   }, [f, ready, t, titles, phrases, fx]);
   return (
     <AbsoluteFill>
-      <OffthreadVideo src={staticFile("base.mp4")} muted />
+      <EscenaConTransicion fx={fx} t={t} />
       <canvas ref={ref} width={W} height={H} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
     </AbsoluteFill>
   );
+};
+
+// transiciones nuevas (14 dic. 2026): la escena anterior es el último cuadro de base.mp4 antes del corte, congelado y roto, quemado, manchado, corrido u ondulado encima de la nueva
+const EscenaConTransicion: React.FC<{ fx?: FX; t: number }> = ({ fx, t }) => {
+  const ab = trAB(fx, t), vid = <OffthreadVideo src={staticFile("base.mp4")} muted />;
+  if (!ab) return <AbsoluteFill>{vid}</AbsoluteFill>;
+  const { tipo, u, frameA } = ab, e = u * u * (3 - 2 * u), A = (style: React.CSSProperties = {}) => <AbsoluteFill style={style}><Freeze frame={frameA}>{vid}</Freeze></AbsoluteFill>;
+  if (tipo === "rasgado") { const pts = rasgadoPts(), mitad = (l: number) => { const m = rasgadoMov(l, u), bx = l < 0 ? -200 : W + 200, poly = [[bx, -40], ...pts, [bx, H + 40]].map(([x, y]) => `${(x / W) * 100}% ${(y / H) * 100}%`).join(",");
+      return <AbsoluteFill key={l} style={{ transform: `translate(${(m.dx / W) * 100}%, ${(m.dy / H) * 100}%) rotate(${m.rot}rad)`, filter: "drop-shadow(0 0 20px rgba(0,0,0,0.45))" }}>{A({ clipPath: `polygon(${poly})` })}</AbsoluteFill>; };
+    return <AbsoluteFill>{vid}{mitad(-1)}{mitad(1)}</AbsoluteFill>; }
+  if (tipo === "quemado" || tipo === "tinta") { const m = `url(${mascaraAB(tipo, u)})`; return <AbsoluteFill>{vid}{A({ maskImage: m, WebkitMaskImage: m, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" })}</AbsoluteFill>; }
+  if (tipo === "humo") return <AbsoluteFill>{vid}{u < 0.5 ? A() : null}</AbsoluteFill>;
+  if (tipo === "barrido") { const off = -e * 100, bl = Math.sin(Math.PI * u) * 10; return <AbsoluteFill style={{ background: "#000" }}>
+      <AbsoluteFill style={{ transform: `translateX(${off + 100}%)`, filter: `blur(${bl}px)` }}>{vid}</AbsoluteFill>{A({ transform: `translateX(${off}%)`, filter: `blur(${bl}px)` })}</AbsoluteFill>; }
+  // onda
+  const k = Math.sin(Math.PI * u), est: React.CSSProperties = { filter: "url(#ondaTr)", transform: "scale(1.12)" };
+  return <AbsoluteFill>
+    <svg width={0} height={0} style={{ position: "absolute" }}><filter id="ondaTr" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="turbulence" baseFrequency="0.001 0.006" numOctaves={1} seed={Math.floor(u * 6)} /><feDisplacementMap in="SourceGraphic" scale={k * 110} xChannelSelector="R" yChannelSelector="G" /></filter></svg>
+    <AbsoluteFill style={est}>{vid}</AbsoluteFill>{A({ ...est, opacity: 1 - e })}</AbsoluteFill>;
 };
